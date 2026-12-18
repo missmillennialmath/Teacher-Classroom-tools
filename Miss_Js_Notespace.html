@@ -2666,5 +2666,30 @@ if('serviceWorker' in navigator&&['https:','http:'].includes(location.protocol)&
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }
 </script>
+<script>
+(()=>{
+const btn=document.createElement('button');btn.className='darkbtn';btn.textContent='↔ Live Display';document.getElementById('presentBtn').after(btn);
+let token='',timer=0,busy=false,last='',status;
+const stop=()=>{clearInterval(timer);timer=0;token='';last='';btn.textContent='↔ Live Display';};
+btn.onclick=async()=>{
+ if(timer){stop();return;}
+ if(location.protocol==='file:'){alert('Start the included Notespace Live launcher on your laptop, then open its tablet address in your tablet browser. Offline editing still works here.');return;}
+ const code=prompt('Enter the six-digit pairing code shown on your laptop:');if(!code)return;
+ try{const r=await fetch('/pair',{method:'POST',body:code.trim()});if(!r.ok)throw Error('Incorrect code or live server unavailable');token=await r.text();btn.textContent='● Live · Disconnect';timer=setInterval(send,125);send();}catch(e){alert(e.message);}
+};
+const c=document.createElement('canvas');
+async function send(){if(busy||!token)return;busy=true;try{
+ const st=document.getElementById('stage'),p=document.getElementById('paper'),b=document.getElementById('base'),ink=document.getElementById('ink');
+ const sr=st.getBoundingClientRect(),pr=p.getBoundingClientRect(),ir=ink.getBoundingClientRect();if(!sr.width||!sr.height)return;
+ const scale=Math.min(2,1600/sr.width,1200/sr.height);c.width=Math.round(sr.width*scale);c.height=Math.round(sr.height*scale);const x=c.getContext('2d');x.scale(scale,scale);x.fillStyle='#f4e4e8';x.fillRect(0,0,sr.width,sr.height);
+ if(!p.hidden){const px=pr.left-sr.left,py=pr.top-sr.top;const cs=getComputedStyle(p);x.save();x.beginPath();x.rect(px,py,pr.width,pr.height);x.clip();x.fillStyle=cs.backgroundColor==='rgba(0, 0, 0, 0)'?'#fff':cs.backgroundColor;x.fillRect(px,py,pr.width,pr.height);
+ if(getComputedStyle(b).display!=='none'&&b.width){const r=b.getBoundingClientRect();if(r.width&&r.height)x.drawImage(b,r.left-sr.left,r.top-sr.top,r.width,r.height);}
+ if(cs.backgroundImage!=='none'&&getComputedStyle(b).display==='none'){const step=Math.max(8,parseFloat(cs.backgroundSize)||20);x.fillStyle='#c6a4af';x.strokeStyle='#d5b8c1';const dot=cs.backgroundImage.includes('radial-gradient');for(let yy=py+Math.max(0,Math.floor(-py/step))*step;yy<sr.height;yy+=step){if(dot){for(let xx=px+Math.max(0,Math.floor(-px/step))*step;xx<sr.width&&xx<px+pr.width;xx+=step){x.beginPath();x.arc(xx,yy,1,0,Math.PI*2);x.fill();}}else{x.beginPath();x.moveTo(px,yy);x.lineTo(px+pr.width,yy);x.stroke();}}if(!dot&&cs.backgroundImage.split('gradient').length>2){for(let xx=px+Math.max(0,Math.floor(-px/step))*step;xx<sr.width&&xx<px+pr.width;xx+=step){x.beginPath();x.moveTo(xx,Math.max(0,py));x.lineTo(xx,sr.height);x.stroke();}}}
+ if(ink.width&&ir.width)x.drawImage(ink,ir.left-sr.left,ir.top-sr.top,ir.width,ir.height);x.restore();}
+ else{x.fillStyle='#754858';x.font='20px sans-serif';x.textAlign='center';x.fillText('Waiting for a lesson…',sr.width/2,sr.height/2);}
+ const frame=c.toDataURL('image/jpeg',.86);if(frame===last)return;const r=await fetch('/frame',{method:'POST',headers:{'X-Session':token},body:frame});if(!r.ok)throw Error('Disconnected');last=frame;btn.textContent='● Live · Disconnect';
+ }catch(e){btn.textContent='⚠ Reconnecting · Disconnect';}finally{busy=false;}}
+})();
+</script>
 </body>
 </html>
